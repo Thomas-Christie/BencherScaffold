@@ -43,19 +43,15 @@ message Point {
   repeated Value values = 1;
 }
 
-enum ConstraintType {
-  INEQUALITY = 0;
-  EQUALITY = 1;
-}
-
-message Constraint {
-  string name = 1;
-  ConstraintType type = 2;
-  double value = 3;
-}
-
 // a named objective value
 message ObjectiveValue {
+  string name = 1;
+  double value = 2;
+}
+
+// a named constraint value. Only the raw value is reported: whether it is
+// feasible depends on the constraint's bounds
+message ConstraintValue {
   string name = 1;
   double value = 2;
 }
@@ -64,5 +60,5 @@ message ObjectiveValue {
 // multi-objective optimization, plus one entry per constraint
 message EvaluationResult {
   repeated ObjectiveValue objectives = 1;
-  repeated Constraint constraints = 2;
+  repeated ConstraintValue constraints = 2;
 }

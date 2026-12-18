@@ -11,8 +11,7 @@ import pytest
 from bencherscaffold.client import BencherClient
 from bencherscaffold.protoclasses.bencher_pb2 import (
     BenchmarkType,
-    Constraint,
-    ConstraintType,
+    ConstraintValue,
     Value,
     ValueType,
 )
@@ -120,8 +119,8 @@ def test_multiple_objectives_survive_the_wire(tcp_server):
 
 def test_constraints_survive_the_wire(tcp_server):
     constraints = [
-        Constraint(name="c1", type=ConstraintType.INEQUALITY, value=-0.5),
-        Constraint(name="c2", type=ConstraintType.EQUALITY, value=0.0),
+        ConstraintValue(name="c1", value=-0.5),
+        ConstraintValue(name="c2", value=0.75),
     ]
     with tcp_server(constraints=constraints) as (_servicer, port):
         client = _client("127.0.0.1", port)
@@ -130,9 +129,9 @@ def test_constraints_survive_the_wire(tcp_server):
         finally:
             client.channel.close()
 
-    assert [(c.name, c.type, c.value) for c in result.constraints] == [
-        ("c1", ConstraintType.INEQUALITY, -0.5),
-        ("c2", ConstraintType.EQUALITY, 0.0),
+    assert [(c.name, c.value) for c in result.constraints] == [
+        ("c1", -0.5),
+        ("c2", 0.75),
     ]
     assert result.objectives[0].value == 44.0
 

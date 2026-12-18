@@ -56,8 +56,9 @@ class BencherClient:
         Returns:
             The full EvaluationResult: one ObjectiveValue per objective the benchmark
             reports (so multi-objective benchmarks are expressible), plus one
-            Constraint per constraint. A single-objective caller reads
-            ``result.objectives[0].value``.
+            ConstraintValue per constraint. A constraint value is reported raw;
+            whether it is feasible depends on the problem's bounds for that
+            constraint. A single-objective caller reads ``result.objectives[0].value``.
 
         """
 

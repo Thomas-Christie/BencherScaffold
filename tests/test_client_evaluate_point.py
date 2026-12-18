@@ -5,8 +5,7 @@ import pytest
 
 from bencherscaffold.protoclasses.bencher_pb2 import (
     BenchmarkType,
-    Constraint,
-    ConstraintType,
+    ConstraintValue,
     EvaluationResult,
     ObjectiveValue,
     Value,
@@ -114,15 +113,15 @@ class TestRequestContents:
             EvaluationResult(
                 objectives=[ObjectiveValue(name="f1", value=0.5)],
                 constraints=[
-                    Constraint(name="c1", type=ConstraintType.INEQUALITY, value=-0.2),
-                    Constraint(name="c2", type=ConstraintType.EQUALITY, value=0.0),
+                    ConstraintValue(name="c1", value=-0.2),
+                    ConstraintValue(name="c2", value=0.5),
                 ],
             )
         ])
         result = client.evaluate_point("bench", _point(ValueType.CONTINUOUS))
-        assert [(c.name, c.type, c.value) for c in result.constraints] == [
-            ("c1", ConstraintType.INEQUALITY, -0.2),
-            ("c2", ConstraintType.EQUALITY, 0.0),
+        assert [(c.name, c.value) for c in result.constraints] == [
+            ("c1", -0.2),
+            ("c2", 0.5),
         ]
 
     def test_result_without_objectives_is_passed_through(self, make_client):
