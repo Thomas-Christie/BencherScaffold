@@ -21,6 +21,12 @@ class ValueType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     BINARY: _ClassVar[ValueType]
     INTEGER: _ClassVar[ValueType]
     CATEGORICAL: _ClassVar[ValueType]
+
+class ConstraintType(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    CONSTRAINT_TYPE_UNSPECIFIED: _ClassVar[ConstraintType]
+    INEQUALITY: _ClassVar[ConstraintType]
+    EQUALITY: _ClassVar[ConstraintType]
 PURELY_CONTINUOUS: BenchmarkType
 PURELY_BINARY: BenchmarkType
 PURELY_CATEGORICAL: BenchmarkType
@@ -31,6 +37,9 @@ CONTINUOUS: ValueType
 BINARY: ValueType
 INTEGER: ValueType
 CATEGORICAL: ValueType
+CONSTRAINT_TYPE_UNSPECIFIED: ConstraintType
+INEQUALITY: ConstraintType
+EQUALITY: ConstraintType
 
 class Value(_message.Message):
     __slots__ = ("type", "value")
@@ -89,3 +98,45 @@ class EvaluationResult(_message.Message):
     objectives: _containers.RepeatedCompositeFieldContainer[ObjectiveValue]
     constraints: _containers.RepeatedCompositeFieldContainer[ConstraintValue]
     def __init__(self, objectives: _Optional[_Iterable[_Union[ObjectiveValue, _Mapping]]] = ..., constraints: _Optional[_Iterable[_Union[ConstraintValue, _Mapping]]] = ...) -> None: ...
+
+class BenchmarkMetadataRequest(_message.Message):
+    __slots__ = ("name",)
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    def __init__(self, name: _Optional[str] = ...) -> None: ...
+
+class ConstraintSpec(_message.Message):
+    __slots__ = ("name", "type", "lower", "upper")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    TYPE_FIELD_NUMBER: _ClassVar[int]
+    LOWER_FIELD_NUMBER: _ClassVar[int]
+    UPPER_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    type: ConstraintType
+    lower: float
+    upper: float
+    def __init__(self, name: _Optional[str] = ..., type: _Optional[_Union[ConstraintType, str]] = ..., lower: _Optional[float] = ..., upper: _Optional[float] = ...) -> None: ...
+
+class ObjectiveSpec(_message.Message):
+    __slots__ = ("name", "reference_point_coordinate")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    REFERENCE_POINT_COORDINATE_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    reference_point_coordinate: float
+    def __init__(self, name: _Optional[str] = ..., reference_point_coordinate: _Optional[float] = ...) -> None: ...
+
+class BenchmarkMetadata(_message.Message):
+    __slots__ = ("name", "dimensions", "type", "objectives", "constraints", "stochastic")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    DIMENSIONS_FIELD_NUMBER: _ClassVar[int]
+    TYPE_FIELD_NUMBER: _ClassVar[int]
+    OBJECTIVES_FIELD_NUMBER: _ClassVar[int]
+    CONSTRAINTS_FIELD_NUMBER: _ClassVar[int]
+    STOCHASTIC_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    dimensions: int
+    type: BenchmarkType
+    objectives: _containers.RepeatedCompositeFieldContainer[ObjectiveSpec]
+    constraints: _containers.RepeatedCompositeFieldContainer[ConstraintSpec]
+    stochastic: bool
+    def __init__(self, name: _Optional[str] = ..., dimensions: _Optional[int] = ..., type: _Optional[_Union[BenchmarkType, str]] = ..., objectives: _Optional[_Iterable[_Union[ObjectiveSpec, _Mapping]]] = ..., constraints: _Optional[_Iterable[_Union[ConstraintSpec, _Mapping]]] = ..., stochastic: bool = ...) -> None: ...

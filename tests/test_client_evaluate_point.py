@@ -13,7 +13,6 @@ from bencherscaffold.protoclasses.bencher_pb2 import (
 )
 
 
-
 def _point(*types):
     return [Value(type=t, value=float(i)) for i, t in enumerate(types)]
 
@@ -99,25 +98,34 @@ class TestRequestContents:
 
     def test_multiple_objectives_are_preserved(self, make_client):
         """The point of the flat EvaluationResult: MOBO results survive intact."""
-        client = make_client(script=[
-            EvaluationResult(objectives=[
-                ObjectiveValue(name="f1", value=0.3),
-                ObjectiveValue(name="f2", value=1.7),
-            ])
-        ])
+        client = make_client(
+            script=[
+                EvaluationResult(
+                    objectives=[
+                        ObjectiveValue(name="f1", value=0.3),
+                        ObjectiveValue(name="f2", value=1.7),
+                    ]
+                )
+            ]
+        )
         result = client.evaluate_point("bench", _point(ValueType.CONTINUOUS))
-        assert [(o.name, o.value) for o in result.objectives] == [("f1", 0.3), ("f2", 1.7)]
+        assert [(o.name, o.value) for o in result.objectives] == [
+            ("f1", 0.3),
+            ("f2", 1.7),
+        ]
 
     def test_constraints_are_preserved(self, make_client):
-        client = make_client(script=[
-            EvaluationResult(
-                objectives=[ObjectiveValue(name="f1", value=0.5)],
-                constraints=[
-                    ConstraintValue(name="c1", value=-0.2),
-                    ConstraintValue(name="c2", value=0.5),
-                ],
-            )
-        ])
+        client = make_client(
+            script=[
+                EvaluationResult(
+                    objectives=[ObjectiveValue(name="f1", value=0.5)],
+                    constraints=[
+                        ConstraintValue(name="c1", value=-0.2),
+                        ConstraintValue(name="c2", value=0.5),
+                    ],
+                )
+            ]
+        )
         result = client.evaluate_point("bench", _point(ValueType.CONTINUOUS))
         assert [(c.name, c.value) for c in result.constraints] == [
             ("c1", -0.2),
@@ -133,16 +141,24 @@ class TestRequestContents:
 
 
 class TestRetryLoop:
-    def test_success_on_first_try_does_not_sleep(self, make_client, sleeps, make_result):
+    def test_success_on_first_try_does_not_sleep(
+        self, make_client, sleeps, make_result
+    ):
         client = make_client(script=[make_result(3.0)], max_retries=5)
         result = client.evaluate_point("bench", _point(ValueType.CONTINUOUS))
         assert result.objectives[0].value == 3.0
         assert client.stub.calls == 1
         assert sleeps == []
 
-    def test_retries_until_success(self, make_client, sleeps, make_result):
+    def test_transient_error_retries_until_success(
+        self, make_client, sleeps, make_result, make_rpc_error
+    ):
         client = make_client(
-            script=[grpc.RpcError(), grpc.RpcError(), make_result(7.0)],
+            script=[
+                make_rpc_error(grpc.StatusCode.UNAVAILABLE),
+                make_rpc_error(grpc.StatusCode.UNAVAILABLE),
+                make_result(7.0),
+            ],
             max_retries=5,
             wait_time=2,
         )
@@ -151,13 +167,54 @@ class TestRetryLoop:
         assert client.stub.calls == 3
         assert sleeps == [2, 2]
 
-    def test_reraises_after_exhausting_retries(self, make_client, sleeps):
+    def test_reraises_after_exhausting_retries(
+        self, make_client, sleeps, make_rpc_error
+    ):
         """For max_retries=N the loop runs N times and sleeps N-1 times."""
-        client = make_client(script=[grpc.RpcError()], max_retries=3)
+        client = make_client(
+            script=[make_rpc_error(grpc.StatusCode.UNAVAILABLE)], max_retries=3
+        )
         with pytest.raises(grpc.RpcError):
             client.evaluate_point("bench", _point(ValueType.CONTINUOUS))
         assert client.stub.calls == 3
         assert len(sleeps) == 2
+
+    def test_non_transient_error_fails_fast(self, make_client, sleeps, make_rpc_error):
+        """NOT_FOUND is permanent: no retries, no sleeps, one call only."""
+        client = make_client(
+            script=[make_rpc_error(grpc.StatusCode.NOT_FOUND)], max_retries=5
+        )
+        with pytest.raises(grpc.RpcError) as excinfo:
+            client.evaluate_point("bench", _point(ValueType.CONTINUOUS))
+        assert excinfo.value.code() == grpc.StatusCode.NOT_FOUND
+        assert client.stub.calls == 1
+        assert sleeps == []
+
+    def test_error_without_status_code_is_retried(
+        self, make_client, sleeps, make_result
+    ):
+        """A bare RpcError has no ``code`` attribute; it counts as transient
+        rather than crashing the classification with an AttributeError."""
+        client = make_client(script=[grpc.RpcError(), make_result(7.0)], max_retries=5)
+        result = client.evaluate_point("bench", _point(ValueType.CONTINUOUS))
+        assert result.objectives[0].value == 7.0
+        assert client.stub.calls == 2
+        assert len(sleeps) == 1
+
+    def test_error_with_unimplemented_code_is_retried(
+        self, make_client, sleeps, make_result
+    ):
+        class UncodedRpcError(grpc.RpcError):
+            def code(self):
+                raise NotImplementedError
+
+        client = make_client(
+            script=[UncodedRpcError(), make_result(7.0)], max_retries=5
+        )
+        result = client.evaluate_point("bench", _point(ValueType.CONTINUOUS))
+        assert result.objectives[0].value == 7.0
+        assert client.stub.calls == 2
+        assert len(sleeps) == 1
 
     def test_non_rpc_error_propagates_immediately(self, make_client, sleeps):
         client = make_client(script=[ValueError("boom")], max_retries=5)

@@ -19,12 +19,23 @@ class BencherStub(object):
                 request_serializer=bencherscaffold_dot_protos_dot_bencher__pb2.BenchmarkRequest.SerializeToString,
                 response_deserializer=bencherscaffold_dot_protos_dot_bencher__pb2.EvaluationResult.FromString,
                 )
+        self.get_benchmark_metadata = channel.unary_unary(
+                '/Bencher/get_benchmark_metadata',
+                request_serializer=bencherscaffold_dot_protos_dot_bencher__pb2.BenchmarkMetadataRequest.SerializeToString,
+                response_deserializer=bencherscaffold_dot_protos_dot_bencher__pb2.BenchmarkMetadata.FromString,
+                )
 
 
 class BencherServicer(object):
     """Missing associated documentation comment in .proto file."""
 
     def evaluate_point(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def get_benchmark_metadata(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -37,6 +48,11 @@ def add_BencherServicer_to_server(servicer, server):
                     servicer.evaluate_point,
                     request_deserializer=bencherscaffold_dot_protos_dot_bencher__pb2.BenchmarkRequest.FromString,
                     response_serializer=bencherscaffold_dot_protos_dot_bencher__pb2.EvaluationResult.SerializeToString,
+            ),
+            'get_benchmark_metadata': grpc.unary_unary_rpc_method_handler(
+                    servicer.get_benchmark_metadata,
+                    request_deserializer=bencherscaffold_dot_protos_dot_bencher__pb2.BenchmarkMetadataRequest.FromString,
+                    response_serializer=bencherscaffold_dot_protos_dot_bencher__pb2.BenchmarkMetadata.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -62,5 +78,22 @@ class Bencher(object):
         return grpc.experimental.unary_unary(request, target, '/Bencher/evaluate_point',
             bencherscaffold_dot_protos_dot_bencher__pb2.BenchmarkRequest.SerializeToString,
             bencherscaffold_dot_protos_dot_bencher__pb2.EvaluationResult.FromString,
+            options, channel_credentials,
+            insecure, call_credentials, compression, wait_for_ready, timeout, metadata)
+
+    @staticmethod
+    def get_benchmark_metadata(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(request, target, '/Bencher/get_benchmark_metadata',
+            bencherscaffold_dot_protos_dot_bencher__pb2.BenchmarkMetadataRequest.SerializeToString,
+            bencherscaffold_dot_protos_dot_bencher__pb2.BenchmarkMetadata.FromString,
             options, channel_credentials,
             insecure, call_credentials, compression, wait_for_ready, timeout, metadata)

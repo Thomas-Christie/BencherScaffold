@@ -2,6 +2,7 @@ syntax = "proto3";
 
 service Bencher {
   rpc evaluate_point(BenchmarkRequest) returns (EvaluationResult){};
+  rpc get_benchmark_metadata(BenchmarkMetadataRequest) returns (BenchmarkMetadata){};
 }
 
 enum BenchmarkType {
@@ -43,7 +44,7 @@ message Point {
   repeated Value values = 1;
 }
 
-// a named objective value
+// a named objective value. Objectives are always *minimized*
 message ObjectiveValue {
   string name = 1;
   double value = 2;
@@ -61,4 +62,47 @@ message ConstraintValue {
 message EvaluationResult {
   repeated ObjectiveValue objectives = 1;
   repeated ConstraintValue constraints = 2;
+}
+
+// a request for a benchmark's static metadata.
+message BenchmarkMetadataRequest {
+  string name = 1;
+}
+
+// the type of a constraint. CONSTRAINT_TYPE_UNSPECIFIED is the proto3 zero
+// value, so a ConstraintSpec whose type was never set reads as unspecified
+// rather than silently as INEQUALITY; servers should always set a real type.
+enum ConstraintType {
+  CONSTRAINT_TYPE_UNSPECIFIED = 0;
+  INEQUALITY = 1;
+  EQUALITY = 2;
+}
+
+// a constraint c is feasible when lower <= c <= upper, where an absent bound
+// means unbounded on that side. An EQUALITY constraint sets both bounds:
+// lower == upper for an exact equality, or a band for one with a tolerance.
+message ConstraintSpec {
+  string name = 1;
+  ConstraintType type = 2;
+  optional double lower = 3;
+  optional double upper = 4;
+}
+
+// a named objective. reference_point_coordinate is this objective's coordinate
+// of the hypervolume reference point, for multi-objective problems. It is in the
+// minimization convention: it should be >= the worst objective value of
+// interest (i.e. at or beyond the nadir).
+message ObjectiveSpec {
+  string name = 1;
+  optional double reference_point_coordinate = 2;
+}
+
+// static per-benchmark metadata.
+message BenchmarkMetadata {
+  string name = 1;
+  optional uint32 dimensions = 2;   // absent for dimension-agnostic benchmarks
+  BenchmarkType type = 3;
+  repeated ObjectiveSpec objectives = 4;
+  repeated ConstraintSpec constraints = 5;
+  bool stochastic = 6;
 }

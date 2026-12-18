@@ -1,23 +1,61 @@
 import time
-from typing import Sequence, Optional
+from typing import Optional, Sequence
 
 import grpc
 
 from bencherscaffold.dual_stack_service import grpc_target
 from bencherscaffold.protoclasses.bencher_pb2 import (
-    BenchmarkRequest, BenchmarkType,
-    EvaluationResult, Point, Benchmark, Value, ValueType,
+    Benchmark,
+    BenchmarkMetadata,
+    BenchmarkMetadataRequest,
+    BenchmarkRequest,
+    BenchmarkType,
+    EvaluationResult,
+    Point,
+    Value,
+    ValueType,
 )
 from bencherscaffold.protoclasses.bencher_pb2_grpc import BencherStub
+
+# Status codes that retrying can never fix: the request itself is wrong or
+# refused, so the client fails fast instead of burning its retry budget.
+# Everything else (UNAVAILABLE, DEADLINE_EXCEEDED, UNKNOWN, ...) is retried,
+# since those may be transient.
+_PERMANENT_STATUS_CODES = frozenset(
+    {
+        grpc.StatusCode.NOT_FOUND,
+        grpc.StatusCode.INVALID_ARGUMENT,
+        grpc.StatusCode.FAILED_PRECONDITION,
+        grpc.StatusCode.OUT_OF_RANGE,
+        grpc.StatusCode.ALREADY_EXISTS,
+        grpc.StatusCode.UNIMPLEMENTED,
+        grpc.StatusCode.PERMISSION_DENIED,
+        grpc.StatusCode.UNAUTHENTICATED,
+    }
+)
+
+
+def _is_permanent(error: grpc.RpcError) -> bool:
+    """Whether retrying this error could never succeed.
+
+    Errors that carry no status code are treated as retryable.
+    """
+    code = getattr(error, "code", None)
+    if code is None:
+        return False
+    try:
+        return code() in _PERMANENT_STATUS_CODES
+    except NotImplementedError:
+        return False
 
 
 class BencherClient:
     def __init__(
-            self,
-            address: str = '127.0.0.1',
-            port: int = 50051,
-            max_retries: int = 10,
-            wait_time: int = 5,
+        self,
+        address: str = "127.0.0.1",
+        port: int = 50051,
+        max_retries: int = 10,
+        wait_time: int = 5,
     ):
         """
         Initializes the BencherClient with the given parameters.
@@ -34,23 +72,26 @@ class BencherClient:
         self.wait_time = wait_time
 
     def evaluate_point(
-            self,
-            benchmark_name: str,
-            point: Sequence[Value],
-            random_seed: Optional[int] = None,
+        self,
+        benchmark_name: str,
+        point: Sequence[Value],
+        random_seed: Optional[int] = None,
     ) -> EvaluationResult:
         """
         Evaluates a point in the benchmark space.
         This method sends a request to the server to evaluate a specific point in the benchmark space.
-        It retries the request if it fails, up to the maximum number of retries specified.
-        If the request fails after the maximum number of retries, it raises the last exception encountered.
+        Transient errors (e.g. UNAVAILABLE while a server starts) are retried up to
+        the maximum number of retries specified; errors with a permanent status
+        code (e.g. NOT_FOUND for an unknown benchmark) are raised immediately.
+        If the request still fails after the maximum number of retries, the last
+        exception encountered is raised.
         The point must be a sequence of floats, and its length must match the number of dimensions of the benchmark.
 
         Args:
             benchmark_name: The name of the benchmark to evaluate.
             point:  A sequence of floats representing the point in the benchmark space to evaluate.
-            random_seed: An optional seed to use for any stochasticity in the benchmark 
-                evaluation. If omitted, the benchmark is free to evaluate 
+            random_seed: An optional seed to use for any stochasticity in the benchmark
+                evaluation. If omitted, the benchmark is free to evaluate
                 non-deterministically.
 
         Returns:
@@ -90,8 +131,46 @@ class BencherClient:
                 response: EvaluationResult = self.stub.evaluate_point(request)
                 return response
             except grpc.RpcError as e:
+                if _is_permanent(e):
+                    raise
                 if n_retry < self.max_retries - 1:
                     print(f"Retrying... {n_retry + 1}/{self.max_retries}")
                     time.sleep(self.wait_time)
                 else:
-                    raise e
+                    raise
+
+    def get_benchmark_metadata(
+        self,
+        benchmark_name: str,
+    ) -> BenchmarkMetadata:
+        """
+        Fetches a benchmark's static metadata.
+        This method sends a request to the server for the benchmark's metadata.
+        Transient errors are retried up to the maximum number of retries specified;
+        errors with a permanent status code are raised immediately.
+        The metadata does not change between calls, so callers should fetch it once and cache it.
+
+        Args:
+            benchmark_name: The name of the benchmark whose metadata is requested.
+
+        Returns:
+            The BenchmarkMetadata.
+
+        Raises:
+            grpc.RpcError: If the benchmark name is unknown, the server responds
+                with NOT_FOUND, which is raised immediately without retrying.
+
+        """
+        request = BenchmarkMetadataRequest(name=benchmark_name)
+        for n_retry in range(self.max_retries):
+            try:
+                response: BenchmarkMetadata = self.stub.get_benchmark_metadata(request)
+                return response
+            except grpc.RpcError as e:
+                if _is_permanent(e):
+                    raise
+                if n_retry < self.max_retries - 1:
+                    print(f"Retrying... {n_retry + 1}/{self.max_retries}")
+                    time.sleep(self.wait_time)
+                else:
+                    raise

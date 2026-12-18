@@ -11,7 +11,13 @@ import pytest
 import bencherscaffold.client
 from bencherscaffold.client import BencherClient
 from bencherscaffold.protoclasses import bencher_pb2_grpc
-from bencherscaffold.protoclasses.bencher_pb2 import EvaluationResult, ObjectiveValue
+from bencherscaffold.protoclasses.bencher_pb2 import (
+    BenchmarkMetadata,
+    BenchmarkType,
+    EvaluationResult,
+    ObjectiveSpec,
+    ObjectiveValue,
+)
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -21,13 +27,21 @@ class RecordingStub:
 
     Each entry of ``script`` is either an ``EvaluationResult`` to return or an
     exception to raise. The last entry repeats once the script is exhausted, so
-    an always-failing stub is just ``[grpc.RpcError()]``.
+    an always-failing stub is just ``[make_rpc_error(grpc.StatusCode.UNAVAILABLE)]``.
+    ``metadata_script`` plays the same role for ``get_benchmark_metadata``.
     """
 
-    def __init__(self, script):
+    def __init__(self, script, metadata_script=None):
         self.script = list(script)
+        self.metadata_script = (
+            list(metadata_script)
+            if metadata_script is not None
+            else [single_metadata()]
+        )
         self.requests = []
+        self.metadata_requests = []
         self.calls = 0
+        self.metadata_calls = 0
 
     def evaluate_point(self, request, **kwargs):
         self.requests.append(request)
@@ -37,10 +51,58 @@ class RecordingStub:
             raise item
         return item
 
+    def get_benchmark_metadata(self, request, **kwargs):
+        self.metadata_requests.append(request)
+        self.metadata_calls += 1
+        item = self.metadata_script[
+            min(self.metadata_calls - 1, len(self.metadata_script) - 1)
+        ]
+        if isinstance(item, BaseException):
+            raise item
+        return item
+
 
 def single_objective(value, name="f0"):
     """The common case: an EvaluationResult carrying exactly one objective."""
     return EvaluationResult(objectives=[ObjectiveValue(name=name, value=value)])
+
+
+def single_metadata(name="bench"):
+    """The common case: metadata for a deterministic, unconstrained benchmark."""
+    return BenchmarkMetadata(
+        name=name,
+        dimensions=2,
+        type=BenchmarkType.PURELY_CONTINUOUS,
+        objectives=[ObjectiveSpec(name="f0")],
+    )
+
+
+class CodedRpcError(grpc.RpcError):
+    """An RpcError carrying a status code, for scripting retry behavior."""
+
+    def __init__(self, code):
+        super().__init__(f"scripted error with status {code.name}")
+        self._code = code
+
+    def code(self):
+        return self._code
+
+
+def rpc_error(code):
+    """A scripted RpcError with an explicit status code.
+
+    Callers must state the code: with a classification-based client, an error
+    factory that defaults to "transient" invites mistakes about which errors
+    are retried.
+    """
+    return CodedRpcError(code)
+
+
+@pytest.fixture
+def make_rpc_error():
+    """Factory for coded RpcErrors, exposed as a fixture because importable
+    helpers in this module are shadowed by the repo root conftest.py."""
+    return rpc_error
 
 
 @pytest.fixture
@@ -55,14 +117,24 @@ def make_result():
 
 
 @pytest.fixture
+def make_metadata():
+    """Builds a single-objective BenchmarkMetadata -- the common case.
+
+    A fixture for the same reason as make_result: importable helpers in this
+    module are shadowed by the repo root conftest.py.
+    """
+    return single_metadata
+
+
+@pytest.fixture
 def make_client():
     """Builds real BencherClients (real channel, real grpc_target) with a fake stub."""
     created = []
 
-    def _make(script=(single_objective(0.0),), **kwargs):
+    def _make(script=(single_objective(0.0),), metadata_script=None, **kwargs):
         kwargs.setdefault("wait_time", 0)
         client = BencherClient(**kwargs)
-        client.stub = RecordingStub(script)
+        client.stub = RecordingStub(script, metadata_script)
         created.append(client)
         return client
 
@@ -86,15 +158,22 @@ class EchoBencher(bencher_pb2_grpc.BencherServicer):
 
     Reports ``n_objectives`` objectives named f0, f1, ... so multi-objective
     responses can be exercised over the wire, plus whatever constraints it was
-    configured with.
+    configured with. ``metadata`` maps benchmark names to the BenchmarkMetadata
+    served for them; when None, a canned metadata echoing the requested name is
+    served for any name, and when a mapping is given, unknown names abort with
+    NOT_FOUND.
     """
 
-    def __init__(self, value=42.0, fail_times=0, n_objectives=1, constraints=()):
+    def __init__(
+        self, value=42.0, fail_times=0, n_objectives=1, constraints=(), metadata=None
+    ):
         self.requests = []
+        self.metadata_requests = []
         self.value = value
         self.fail_times = fail_times
         self.n_objectives = n_objectives
         self.constraints = list(constraints)
+        self.metadata = metadata
 
     def evaluate_point(self, request, context):
         self.requests.append(request)
@@ -108,6 +187,17 @@ class EchoBencher(bencher_pb2_grpc.BencherServicer):
             ],
             constraints=self.constraints,
         )
+
+    def get_benchmark_metadata(self, request, context):
+        self.metadata_requests.append(request)
+        if self.metadata is None:
+            return single_metadata(name=request.name)
+        if request.name not in self.metadata:
+            context.abort(
+                grpc.StatusCode.NOT_FOUND,
+                "unknown benchmark {!r}".format(request.name),
+            )
+        return self.metadata[request.name]
 
 
 @contextlib.contextmanager
@@ -166,7 +256,9 @@ def short_socket_path():
     """
     if not hasattr(socket, "AF_UNIX"):
         pytest.skip("platform has no AF_UNIX")
-    directory = tempfile.mkdtemp(prefix="bs", dir=os.environ.get("RUNNER_TEMP") or "/tmp")
+    directory = tempfile.mkdtemp(
+        prefix="bs", dir=os.environ.get("RUNNER_TEMP") or "/tmp"
+    )
     path = os.path.join(directory, "s")
     if len(path.encode()) >= 100:
         shutil.rmtree(directory, ignore_errors=True)

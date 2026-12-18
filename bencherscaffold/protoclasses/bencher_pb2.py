@@ -14,17 +14,19 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n$bencherscaffold/protos/bencher.proto\"0\n\x05Value\x12\x18\n\x04type\x18\x01 \x01(\x0e\x32\n.ValueType\x12\r\n\x05value\x18\x02 \x01(\x01\"L\n\tBenchmark\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\x1c\n\x04type\x18\x02 \x01(\x0e\x32\x0e.BenchmarkType\x12\x13\n\x0b\x64\x65scription\x18\x03 \x01(\t\"r\n\x10\x42\x65nchmarkRequest\x12\x1d\n\tbenchmark\x18\x01 \x01(\x0b\x32\n.Benchmark\x12\x15\n\x05point\x18\x02 \x01(\x0b\x32\x06.Point\x12\x18\n\x0brandom_seed\x18\x03 \x01(\rH\x00\x88\x01\x01\x42\x0e\n\x0c_random_seed\"\x1f\n\x05Point\x12\x16\n\x06values\x18\x01 \x03(\x0b\x32\x06.Value\"-\n\x0eObjectiveValue\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\x01\".\n\x0f\x43onstraintValue\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\x01\"^\n\x10\x45valuationResult\x12#\n\nobjectives\x18\x01 \x03(\x0b\x32\x0f.ObjectiveValue\x12%\n\x0b\x63onstraints\x18\x02 \x03(\x0b\x32\x10.ConstraintValue*\x8d\x01\n\rBenchmarkType\x12\x15\n\x11PURELY_CONTINUOUS\x10\x00\x12\x11\n\rPURELY_BINARY\x10\x01\x12\x16\n\x12PURELY_CATEGORICAL\x10\x02\x12\x17\n\x13PURELY_ORDINAL_REAL\x10\x03\x12\x16\n\x12PURELY_ORDINAL_INT\x10\x04\x12\t\n\x05MIXED\x10\x05*E\n\tValueType\x12\x0e\n\nCONTINUOUS\x10\x00\x12\n\n\x06\x42INARY\x10\x01\x12\x0b\n\x07INTEGER\x10\x02\x12\x0f\n\x0b\x43\x41TEGORICAL\x10\x03\x32\x43\n\x07\x42\x65ncher\x12\x38\n\x0e\x65valuate_point\x12\x11.BenchmarkRequest\x1a\x11.EvaluationResult\"\x00\x62\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n$bencherscaffold/protos/bencher.proto\"0\n\x05Value\x12\x18\n\x04type\x18\x01 \x01(\x0e\x32\n.ValueType\x12\r\n\x05value\x18\x02 \x01(\x01\"L\n\tBenchmark\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\x1c\n\x04type\x18\x02 \x01(\x0e\x32\x0e.BenchmarkType\x12\x13\n\x0b\x64\x65scription\x18\x03 \x01(\t\"r\n\x10\x42\x65nchmarkRequest\x12\x1d\n\tbenchmark\x18\x01 \x01(\x0b\x32\n.Benchmark\x12\x15\n\x05point\x18\x02 \x01(\x0b\x32\x06.Point\x12\x18\n\x0brandom_seed\x18\x03 \x01(\rH\x00\x88\x01\x01\x42\x0e\n\x0c_random_seed\"\x1f\n\x05Point\x12\x16\n\x06values\x18\x01 \x03(\x0b\x32\x06.Value\"-\n\x0eObjectiveValue\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\x01\".\n\x0f\x43onstraintValue\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\x01\"^\n\x10\x45valuationResult\x12#\n\nobjectives\x18\x01 \x03(\x0b\x32\x0f.ObjectiveValue\x12%\n\x0b\x63onstraints\x18\x02 \x03(\x0b\x32\x10.ConstraintValue\"(\n\x18\x42\x65nchmarkMetadataRequest\x12\x0c\n\x04name\x18\x01 \x01(\t\"y\n\x0e\x43onstraintSpec\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\x1d\n\x04type\x18\x02 \x01(\x0e\x32\x0f.ConstraintType\x12\x12\n\x05lower\x18\x03 \x01(\x01H\x00\x88\x01\x01\x12\x12\n\x05upper\x18\x04 \x01(\x01H\x01\x88\x01\x01\x42\x08\n\x06_lowerB\x08\n\x06_upper\"e\n\rObjectiveSpec\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\'\n\x1areference_point_coordinate\x18\x02 \x01(\x01H\x00\x88\x01\x01\x42\x1d\n\x1b_reference_point_coordinate\"\xc5\x01\n\x11\x42\x65nchmarkMetadata\x12\x0c\n\x04name\x18\x01 \x01(\t\x12\x17\n\ndimensions\x18\x02 \x01(\rH\x00\x88\x01\x01\x12\x1c\n\x04type\x18\x03 \x01(\x0e\x32\x0e.BenchmarkType\x12\"\n\nobjectives\x18\x04 \x03(\x0b\x32\x0e.ObjectiveSpec\x12$\n\x0b\x63onstraints\x18\x05 \x03(\x0b\x32\x0f.ConstraintSpec\x12\x12\n\nstochastic\x18\x06 \x01(\x08\x42\r\n\x0b_dimensions*\x8d\x01\n\rBenchmarkType\x12\x15\n\x11PURELY_CONTINUOUS\x10\x00\x12\x11\n\rPURELY_BINARY\x10\x01\x12\x16\n\x12PURELY_CATEGORICAL\x10\x02\x12\x17\n\x13PURELY_ORDINAL_REAL\x10\x03\x12\x16\n\x12PURELY_ORDINAL_INT\x10\x04\x12\t\n\x05MIXED\x10\x05*E\n\tValueType\x12\x0e\n\nCONTINUOUS\x10\x00\x12\n\n\x06\x42INARY\x10\x01\x12\x0b\n\x07INTEGER\x10\x02\x12\x0f\n\x0b\x43\x41TEGORICAL\x10\x03*O\n\x0e\x43onstraintType\x12\x1f\n\x1b\x43ONSTRAINT_TYPE_UNSPECIFIED\x10\x00\x12\x0e\n\nINEQUALITY\x10\x01\x12\x0c\n\x08\x45QUALITY\x10\x02\x32\x8e\x01\n\x07\x42\x65ncher\x12\x38\n\x0e\x65valuate_point\x12\x11.BenchmarkRequest\x1a\x11.EvaluationResult\"\x00\x12I\n\x16get_benchmark_metadata\x12\x19.BenchmarkMetadataRequest\x1a\x12.BenchmarkMetadata\"\x00\x62\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
 _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'bencherscaffold.protos.bencher_pb2', _globals)
 if _descriptor._USE_C_DESCRIPTORS == False:
   DESCRIPTOR._options = None
-  _globals['_BENCHMARKTYPE']._serialized_start=509
-  _globals['_BENCHMARKTYPE']._serialized_end=650
-  _globals['_VALUETYPE']._serialized_start=652
-  _globals['_VALUETYPE']._serialized_end=721
+  _globals['_BENCHMARKTYPE']._serialized_start=977
+  _globals['_BENCHMARKTYPE']._serialized_end=1118
+  _globals['_VALUETYPE']._serialized_start=1120
+  _globals['_VALUETYPE']._serialized_end=1189
+  _globals['_CONSTRAINTTYPE']._serialized_start=1191
+  _globals['_CONSTRAINTTYPE']._serialized_end=1270
   _globals['_VALUE']._serialized_start=40
   _globals['_VALUE']._serialized_end=88
   _globals['_BENCHMARK']._serialized_start=90
@@ -39,6 +41,14 @@ if _descriptor._USE_C_DESCRIPTORS == False:
   _globals['_CONSTRAINTVALUE']._serialized_end=410
   _globals['_EVALUATIONRESULT']._serialized_start=412
   _globals['_EVALUATIONRESULT']._serialized_end=506
-  _globals['_BENCHER']._serialized_start=723
-  _globals['_BENCHER']._serialized_end=790
+  _globals['_BENCHMARKMETADATAREQUEST']._serialized_start=508
+  _globals['_BENCHMARKMETADATAREQUEST']._serialized_end=548
+  _globals['_CONSTRAINTSPEC']._serialized_start=550
+  _globals['_CONSTRAINTSPEC']._serialized_end=671
+  _globals['_OBJECTIVESPEC']._serialized_start=673
+  _globals['_OBJECTIVESPEC']._serialized_end=774
+  _globals['_BENCHMARKMETADATA']._serialized_start=777
+  _globals['_BENCHMARKMETADATA']._serialized_end=974
+  _globals['_BENCHER']._serialized_start=1273
+  _globals['_BENCHER']._serialized_end=1415
 # @@protoc_insertion_point(module_scope)

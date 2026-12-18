@@ -10,8 +10,12 @@ import pytest
 
 from bencherscaffold.client import BencherClient
 from bencherscaffold.protoclasses.bencher_pb2 import (
+    BenchmarkMetadata,
     BenchmarkType,
+    ConstraintSpec,
+    ConstraintType,
     ConstraintValue,
+    ObjectiveSpec,
     Value,
     ValueType,
 )
@@ -151,3 +155,53 @@ def test_random_seed_reaches_the_server(tcp_server, seed):
     else:
         assert request.HasField("random_seed")
         assert request.random_seed == seed
+
+
+def test_metadata_survives_the_wire(tcp_server):
+    metadata = BenchmarkMetadata(
+        name="constrained-bench",
+        dimensions=124,
+        type=BenchmarkType.PURELY_CONTINUOUS,
+        objectives=[
+            ObjectiveSpec(name="f0", reference_point_coordinate=-1.5),
+            ObjectiveSpec(name="f1", reference_point_coordinate=-1.0),
+        ],
+        constraints=[
+            ConstraintSpec(name="g0", type=ConstraintType.INEQUALITY, upper=0.0),
+            ConstraintSpec(
+                name="g1", type=ConstraintType.EQUALITY, lower=-0.01, upper=0.01
+            ),
+        ],
+        stochastic=True,
+    )
+    with tcp_server(metadata={"constrained-bench": metadata}) as (_servicer, port):
+        client = _client("127.0.0.1", port)
+        try:
+            result = client.get_benchmark_metadata("constrained-bench")
+        finally:
+            client.channel.close()
+
+    assert result == metadata
+    # optional fields keep explicit presence over the wire: upper=0.0 is a real
+    # bound, not an absent one (proto3 drops only implicit-presence defaults).
+    g0, g1 = result.constraints
+    assert g0.HasField("upper") and g0.upper == 0.0
+    assert not g0.HasField("lower")
+    assert g1.HasField("lower") and g1.HasField("upper")
+    assert result.objectives[0].HasField("reference_point_coordinate")
+
+
+def test_metadata_unknown_name_is_not_found(tcp_server):
+    known = BenchmarkMetadata(name="known", dimensions=2)
+    with tcp_server(metadata={"known": known}) as (servicer, port):
+        client = _client("127.0.0.1", port)
+        try:
+            with pytest.raises(grpc.RpcError) as excinfo:
+                client.get_benchmark_metadata("unknown")
+        finally:
+            client.channel.close()
+
+    assert excinfo.value.code() == grpc.StatusCode.NOT_FOUND
+    # NOT_FOUND is permanent: the client fails fast instead of spending its
+    # retry budget (the test client allows max_retries=3).
+    assert len(servicer.metadata_requests) == 1
